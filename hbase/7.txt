@@ -1,0 +1,217 @@
+# Step 1 : Open Hive Shell
+
+hive
+
+
+# Step 2 : Create Customer_Info Table
+
+CREATE TABLE customer_info(
+cust_id INT,
+cust_name STRING,
+order_id INT
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ',';
+
+
+# Step 3 : Create Order_Info Table
+
+CREATE TABLE order_info(
+order_id INT,
+item_id INT,
+quantity INT
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ',';
+
+
+# Step 4 : Create Item_Info Table
+
+CREATE TABLE item_info(
+item_id INT,
+item_name STRING,
+item_price INT
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ',';
+
+
+# Step 5 : Create Local Data Files in Linux
+
+nano customer.txt
+
+# Add Data
+1,Rahul,101
+2,Amit,102
+3,Priya,103
+
+
+nano order.txt
+
+# Add Data
+101,1001,2
+102,1002,3
+103,1003,1
+
+
+nano item.txt
+
+# Add Data
+1001,Laptop,50000
+1002,Mouse,500
+1003,Keyboard,1500
+
+
+# Step 6 : Load Data into Hive Tables
+
+LOAD DATA LOCAL INPATH '/home/cloudera/customer.txt'
+INTO TABLE customer_info;
+
+LOAD DATA LOCAL INPATH '/home/cloudera/order.txt'
+INTO TABLE order_info;
+
+LOAD DATA LOCAL INPATH '/home/cloudera/item.txt'
+INTO TABLE item_info;
+
+
+# Step 7 : Display Table Data
+
+SELECT * FROM customer_info;
+
+SELECT * FROM order_info;
+
+SELECT * FROM item_info;
+
+
+# Step 8 : Perform Join Operation
+
+SELECT
+c.cust_id,
+c.cust_name,
+o.order_id,
+i.item_name,
+o.quantity,
+i.item_price,
+(o.quantity * i.item_price) AS total_cost
+FROM customer_info c
+JOIN order_info o
+ON c.order_id = o.order_id
+JOIN item_info i
+ON o.item_id = i.item_id;
+
+
+# Step 9 : Create Index on Customer Table
+
+CREATE INDEX cust_index
+ON TABLE customer_info(cust_name)
+AS 'COMPACT'
+WITH DEFERRED REBUILD;
+
+
+# Step 10 : Rebuild Index
+
+ALTER INDEX cust_index
+ON customer_info
+REBUILD;
+
+
+# Step 11 : Show Indexes
+
+SHOW INDEXES ON customer_info;
+
+
+# Step 12 : Find Total Sales
+
+SELECT SUM(o.quantity * i.item_price) AS total_sales
+FROM order_info o
+JOIN item_info i
+ON o.item_id = i.item_id;
+
+
+# Step 13 : Find Average Sales
+
+SELECT AVG(o.quantity * i.item_price) AS average_sales
+FROM order_info o
+JOIN item_info i
+ON o.item_id = i.item_id;
+
+
+# Step 14 : Find Order Details with Maximum Cost
+
+SELECT
+c.cust_name,
+o.order_id,
+i.item_name,
+(o.quantity * i.item_price) AS total_cost
+FROM customer_info c
+JOIN order_info o
+ON c.order_id = o.order_id
+JOIN item_info i
+ON o.item_id = i.item_id
+ORDER BY total_cost DESC
+LIMIT 1;
+
+
+# Step 15 : Exit Hive
+
+exit;
+
+
+# Step 16 : Open HBase Shell
+
+hbase shell
+
+
+# Step 17 : Create HBase Customer Information Table
+
+create 'customer_info_hbase',
+'customer'
+
+
+# Step 18 : Insert Data into HBase Table
+
+put 'customer_info_hbase','1','customer:cust_name','Rahul'
+put 'customer_info_hbase','1','customer:order_id','101'
+
+put 'customer_info_hbase','2','customer:cust_name','Amit'
+put 'customer_info_hbase','2','customer:order_id','102'
+
+put 'customer_info_hbase','3','customer:cust_name','Priya'
+put 'customer_info_hbase','3','customer:order_id','103'
+
+
+# Step 19 : Display Records in HBase
+
+scan 'customer_info_hbase'
+
+
+# Step 20 : Exit HBase Shell
+
+exit
+
+
+# Step 21 : Open Hive Again
+
+hive
+
+
+# Step 22 : Create External Hive Table Connected to HBase
+
+CREATE EXTERNAL TABLE customer_hbase_hive(
+cust_id STRING,
+cust_name STRING,
+order_id STRING
+)
+STORED BY 'org.apache.hadoop.hive.hbase.HBaseStorageHandler'
+WITH SERDEPROPERTIES (
+"hbase.columns.mapping" =
+":key,customer:cust_name,customer:order_id"
+)
+TBLPROPERTIES (
+"hbase.table.name" = "customer_info_hbase"
+);
+
+
+# Step 23 : Display Data from External Hive Table
+
+SELECT * FROM customer_hbase_hive;

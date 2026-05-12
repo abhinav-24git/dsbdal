@@ -1,0 +1,160 @@
+# Step 1 : Start HBase Shell
+
+hbase shell
+
+
+# Step 2 : Create Namespace / Database
+
+create_namespace 'flightdb'
+
+# Check namespace
+list_namespace
+
+
+# Step 3 : Create Flight Information Table
+
+# Column Families:
+# 1. flight
+# 2. schedule
+# 3. delay
+
+create 'flightdb:flight_info',
+'flight',
+'schedule',
+'delay'
+
+# View all tables
+list
+
+# Describe table structure
+describe 'flightdb:flight_info'
+
+
+# Step 4 : Insert Data into HBase Table
+
+put 'flightdb:flight_info','1','flight:flight_name','Air India'
+put 'flightdb:flight_info','1','flight:source','Delhi'
+put 'flightdb:flight_info','1','flight:destination','Mumbai'
+put 'flightdb:flight_info','1','schedule:departure_time','10:00'
+put 'flightdb:flight_info','1','delay:departure_delay','20'
+
+put 'flightdb:flight_info','2','flight:flight_name','Indigo'
+put 'flightdb:flight_info','2','flight:source','Pune'
+put 'flightdb:flight_info','2','flight:destination','Bangalore'
+put 'flightdb:flight_info','2','schedule:departure_time','12:30'
+put 'flightdb:flight_info','2','delay:departure_delay','15'
+
+put 'flightdb:flight_info','3','flight:flight_name','SpiceJet'
+put 'flightdb:flight_info','3','flight:source','Hyderabad'
+put 'flightdb:flight_info','3','flight:destination','Chennai'
+put 'flightdb:flight_info','3','schedule:departure_time','08:45'
+put 'flightdb:flight_info','3','delay:departure_delay','30'
+
+
+# Step 5 : View Data
+
+# Scan complete table
+scan 'flightdb:flight_info'
+
+# View single row
+get 'flightdb:flight_info','1'
+
+
+# Step 6 : Alter Table
+
+# Add new column family named "status"
+alter 'flightdb:flight_info','status'
+
+# Verify altered table
+describe 'flightdb:flight_info'
+
+
+# Step 7 : Disable and Drop Table
+
+disable 'flightdb:flight_info'
+
+drop 'flightdb:flight_info'
+
+
+# Step 8 : Recreate Table for Hive Connection
+
+create 'flightdb:flight_info',
+'flight',
+'schedule',
+'delay'
+
+
+# Step 9 : Insert Data Again
+
+put 'flightdb:flight_info','1','flight:flight_name','Air India'
+put 'flightdb:flight_info','1','delay:departure_delay','20'
+
+put 'flightdb:flight_info','2','flight:flight_name','Indigo'
+put 'flightdb:flight_info','2','delay:departure_delay','15'
+
+put 'flightdb:flight_info','3','flight:flight_name','SpiceJet'
+put 'flightdb:flight_info','3','delay:departure_delay','30'
+
+
+# Step 10 : Exit HBase Shell
+
+exit
+
+
+# Step 11 : Open Hive Shell
+
+hive
+
+
+# Step 12 : Create External Hive Table Connected to HBase
+
+CREATE EXTERNAL TABLE flight_info_hive(
+id STRING,
+flight_name STRING,
+departure_delay INT
+)
+STORED BY 'org.apache.hadoop.hive.hbase.HBaseStorageHandler'
+WITH SERDEPROPERTIES (
+"hbase.columns.mapping" =
+":key,flight:flight_name,delay:departure_delay"
+)
+TBLPROPERTIES (
+"hbase.table.name" = "flightdb:flight_info"
+);
+
+
+# Step 13 : Display Data from Hive
+
+SELECT * FROM flight_info_hive;
+
+
+# Step 14 : Find Total Departure Delay
+
+SELECT SUM(departure_delay) AS total_delay
+FROM flight_info_hive;
+
+
+# Step 15 : Find Average Departure Delay
+
+SELECT AVG(departure_delay) AS average_delay
+FROM flight_info_hive;
+
+
+# Step 16 : Create Index on Flight Name
+
+CREATE INDEX flight_index
+ON TABLE flight_info_hive(flight_name)
+AS 'COMPACT'
+WITH DEFERRED REBUILD;
+
+
+# Step 17 : Rebuild Index
+
+ALTER INDEX flight_index
+ON flight_info_hive
+REBUILD;
+
+
+# Step 18 : Show Indexes
+
+SHOW INDEXES ON flight_info_hive;
